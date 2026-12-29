@@ -15,8 +15,12 @@ class VaultRepository(context: Context, private val userId: String) {
     private val userRef = firestore.collection("users").document(userId)
 
     suspend fun getVaultSettings(): VaultSettings? {
-        val snapshot = userRef.collection("vault").document("settings").get().await()
-        return snapshot.toObject(VaultSettings::class.java)
+        return try {
+            val snapshot = userRef.collection("vault").document("settings").get().await()
+            snapshot.toObject(VaultSettings::class.java)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     suspend fun saveVaultSettings(settings: VaultSettings): Result<Unit> {

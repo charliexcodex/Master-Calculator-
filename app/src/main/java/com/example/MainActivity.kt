@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-                    var currentScreen by remember { mutableStateOf("calculator") } // calculator, setup, unlock, dashboard
+                    var currentScreen by remember { mutableStateOf("calculator") }
                     var vaultPassword by remember { mutableStateOf("") }
 
                     val scope = rememberCoroutineScope()
@@ -36,9 +36,13 @@ class MainActivity : ComponentActivity() {
 
                     LaunchedEffect(currentUser) {
                         if (currentUser != null && repository != null) {
-                            val settings = repository.getVaultSettings()
-                            if (settings == null || settings.pinHash.isBlank()) {
-                                currentScreen = "setup"
+                            try {
+                                val settings = repository.getVaultSettings()
+                                if (settings == null || settings.pinHash.isBlank()) {
+                                    currentScreen = "setup"
+                                }
+                            } catch (e: Exception) {
+                                currentScreen = "calculator"
                             }
                         } else {
                             currentScreen = "auth"
@@ -56,9 +60,11 @@ class MainActivity : ComponentActivity() {
                             VaultSetupScreen(onVaultCreated = { password ->
                                 scope.launch {
                                     vaultPassword = password
-                                    repository?.saveVaultSettings(
-                                        com.example.data.VaultSettings(pinHash = password.hashCode().toString(), salt = "salt")
-                                    )
+                                    try {
+                                        repository?.saveVaultSettings(
+                                            com.example.data.VaultSettings(pinHash = password.hashCode().toString(), salt = "salt")
+                                        )
+                                    } catch (_: Exception) {}
                                     currentScreen = "dashboard"
                                 }
                             })
@@ -67,11 +73,13 @@ class MainActivity : ComponentActivity() {
                             VaultUnlockScreen(
                                 onUnlock = { password ->
                                     scope.launch {
-                                        val settings = repository?.getVaultSettings()
-                                        if (settings != null && settings.pinHash == password.hashCode().toString()) {
-                                            vaultPassword = password
-                                            currentScreen = "dashboard"
-                                        }
+                                        try {
+                                            val settings = repository?.getVaultSettings()
+                                            if (settings != null && settings.pinHash == password.hashCode().toString()) {
+                                                vaultPassword = password
+                                                currentScreen = "dashboard"
+                                            }
+                                        } catch (_: Exception) {}
                                     }
                                 },
                                 onBackToCalculator = { currentScreen = "calculator" }
@@ -83,6 +91,7 @@ class MainActivity : ComponentActivity() {
                                     VaultDashboardScreen(
                                         repository = repository,
                                         onLogout = {
+                                            Firebase.auth.signOut()
                                             currentUser = null
                                             currentScreen = "auth"
                                         }
